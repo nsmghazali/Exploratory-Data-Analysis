@@ -1,6 +1,5 @@
 streamlit
 pandas
 numpy
-matplotlib.pyplot
-io
-warnings
+matplotlib
+openpyxl
