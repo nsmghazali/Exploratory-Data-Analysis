@@ -2,6 +2,7 @@ import streamlit as st
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
+import seaborn as sns
 import io
 import warnings
 warnings.filterwarnings('ignore')
@@ -45,6 +46,10 @@ if uploaded_file is not None:
                 data[col] = pd.to_datetime(data[col], errors="raise")
             except Exception:
                 pass  # keep as string if not a date
+    
+    # handling mix data types
+    data = data.apply(lambda x: x.astype(str) if x.dtype == "object" else x)
+
 
     # Preview of Data
     st.write('### Preview Of Data')
@@ -94,28 +99,52 @@ if uploaded_file is not None:
     st.write('📊 Data Visualization')
     st.write('### Select Columns for Data Visualization')
     columns = data.columns.tolist()
+    numeric_cols = data.select_dtypes(include='number').columns.tolist()
+    categorical_cols = data.select_dtypes(exclude='number').columns.tolist()
+
     # Example: user selects chart type
-    chart_type = st.selectbox("Choose Chart Type", ["Line", "Scatter", "Bar", "Boxplot"])
-    x_axis = st.selectbox('Select Columns For X-Axis', options = columns)
-    y_axis = st.selectbox('Select Columns For Y-Axis', options = columns)
+    chart_type = st.selectbox("Choose Chart Type", ["Line", "Scatter", "Bar", "Boxplot", "Histogram"])
+
+    # Axis selection logic based on chart type
+    if chart_type in ["Line", "Scatter"]:
+        x_axis = st.selectbox("Select X-Axis", numeric_cols + categorical_cols)
+        y_axis = st.selectbox("Select Y-Axis", numeric_cols)
+
+    elif chart_type == "Bar":
+        x_axis = st.selectbox("Select Category (X-Axis)", categorical_cols)
+        y_axis = st.selectbox("Select Numeric Value (Y-Axis)", numeric_cols)
+
+    elif chart_type == "Boxplot":
+        x_axis = st.selectbox("Select Category (Optional)", ["None"] + categorical_cols)
+        y_axis = st.selectbox("Select Numeric Value", numeric_cols)
+
+    elif chart_type == "Histogram":
+        x_axis = st.selectbox("Select Numeric Column", numeric_cols)
+        y_axis = None
 
     # Create three columns: left, center, right
-    col1, col2, col3 = st.columns([1, 3, 1]) # [3, 3, 3] → relative widths of the columns
+    col1, col2, col3 = st.columns([1, 3, 1]) # [1, 3, 1] → relative widths of the columns
 
     with col2:  # place button in the center column
         # Generate chart only when button is pressed
         if st.button("Generate Chart"):
-            fig, ax = plt.subplots()
+            fig, ax = plt.subplots(figsize=(8, 5))
+            sns.set_theme(style='whitegrid')
 
             if chart_type == "Line":
-                ax.plot(data[x_axis], data[y_axis])
+                sns.lineplot(data=data, x=x_axis, y=y_axis, ax=ax)
             elif chart_type == "Scatter":
-                ax.scatter(data[x_axis], data[y_axis])
+                sns.scatterplot(data=data, x=x_axis, y=y_axis, ax=ax)
             elif chart_type == "Bar":
-                ax.bar(data[x_axis], data[y_axis])
+                sns.barplot(data=data, x=x_axis, y=y_axis, ax=ax, errorbar = None)
             elif chart_type == "Boxplot":
-                ax.boxplot(data[y_axis])  # usually only y for boxplot
-
+                if x_axis == "None":
+                    sns.boxplot(data=data, y=y_axis, ax=ax)
+                else:
+                    sns.boxplot(data=data, x=x_axis, y=y_axis, ax=ax)
+            elif chart_type == "Histogram":
+                sns.histplot(data=data, x=x_axis, bins=30, kde=True, ax=ax)
+            
             ax.set_xlabel(x_axis)
             ax.set_ylabel(y_axis)
             ax.set_title(f"{chart_type} Chart: {x_axis} vs {y_axis}")
